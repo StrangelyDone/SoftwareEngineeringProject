@@ -35,6 +35,7 @@ SUPPORTED_FAULTS: dict[str, type[Exception]] = {
 }
 
 _PRIVATE_VIDEO_IDS = {
+    "PRIVATE123A",
     "PRIVATE_VIDEO",
     "vidPRIVATE001",
 }
