@@ -1,0 +1,73 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "YouTube Video Intelligence MCP Server",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Read-only server, SQLite WAL, and daily quota health check",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "journal_mode": {
+            "type": "string",
+            "title": "Journal Mode"
+          },
+          "daily_quota_budget": {
+            "type": "integer",
+            "title": "Daily Quota Budget"
+          },
+          "remaining_quota": {
+            "type": "integer",
+            "title": "Remaining Quota"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "version",
+          "journal_mode",
+          "daily_quota_budget",
+          "remaining_quota"
+        ],
+        "title": "HealthResponse",
+        "description": "Read-only HTTP health check payload (`docs/architecture.md` \u00a76.3)."
+      }
+    }
+  }
+}

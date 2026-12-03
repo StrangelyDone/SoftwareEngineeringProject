@@ -22,6 +22,9 @@ dev = [
     "pyyaml>=6.0,<7",
 ]
 
+[project.scripts]
+youtube-mcp = "youtube_mcp.server:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
