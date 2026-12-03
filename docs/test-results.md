@@ -194,3 +194,42 @@ ADR validation PASSED (6 numbered ADR(s) checked).
 ```
 
 All five commands exited 0. The two warnings were non-failing: a Starlette `TestClient` deprecation warning during pytest and the pre-existing SB-3 citation warning for the Stage 3 placeholder skill.
+
+---
+
+# Stage 3 Continuous Testing, CI & Skill Evaluation Results (`2026-12-03`)
+
+- **Issue:** `#74` (`M5.4`)
+- **Run date:** 2026-12-03
+- **Environment:** Linux, Python `3.14.8` (`.venv/bin/python`)
+- **Requirements Covered:** `TQ-1` through `TQ-8`, `NFR-PERF-1`, `NFR-PERF-2`, `SE-5`, `SB-2`
+
+## 1. CI Pipeline Overview (`TQ-5`, `NFR-SEC-3`)
+
+| Workflow | Trigger Policy | Scope & Guardrails |
+|---|---|---|
+| [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | `pull_request` & `push` to `main` | 3 required jobs: `Build, Lint & Test` (`ruff check .`, offline `pytest -v` with `addopts = "-m 'not live_api'"`), `Validate Skills & Brain` (`validate_skills.py`, `validate_brain.py`, `validate_adrs.py`), and `Secret Scanning` (`trufflesecurity/trufflehog@main`). Zero live YouTube API calls. |
+| [`.github/workflows/live-smoke.yml`](../.github/workflows/live-smoke.yml) | Weekly `schedule` (`0 3 * * 1`) & `workflow_dispatch` only | Strictly never runs on PRs. Caps `DAILY_QUOTA_BUDGET` at `50` units, exits `0` with `[SKIP]` when `YOUTUBE_API_KEY` secret is absent, and executes only read-only 1-unit `videos.list` (`tests/test_live_smoke.py`). |
+
+## 2. Offline Automated Test Suite Breakdown (`TQ-1`–`TQ-8`)
+
+Executed `.venv/bin/pytest -v` (`238 passed, 1 deselected` in `2.48s` — well within the `<15s` `NFR-PERF-1` ceiling) and `YOUTUBE_API_KEY="" .venv/bin/pytest -v -m live_api tests/test_live_smoke.py` (`1 skipped` in `0.16s`).
+
+| Category | Test Files | Test Count | Status | Scope Verified |
+|---|---|---|---|---|
+| **`TQ-1` Unit Tests (Storage, Quota, Similarity, Sanitizer, Analytics, Knapsack)** | `tests/test_db_wal.py` (6), `tests/test_repository.py` (6), `tests/test_quota_guard.py` (5), `tests/test_sanitizer.py` (36), `tests/test_similarity.py` (10), `tests/test_analytics.py` (4), `tests/test_duration_knapsack.py` (23), `tests/test_run_local_check.py` (3), `tests/test_validate_adrs.py` (5) | 98 | PASS | SQLite WAL pragmas, 24h/7d cache TTLs, 15m token transitions, atomic 10k/300-unit quota firewall, ID/handle/language parsing, control-char stripping, `0.65/0.25/0.10` TF-IDF + missing-tag `0.8667/0.1333` fallback, `<500 ms` 200-video benchmark (`NFR-PERF-2`), ISO-8601 duration parsing, 0/1 knapsack optimality, and ADR citation validation. |
+| **`TQ-2` Integration Tests (Provider + Services + SQLite + Server)** | `tests/test_smoke.py` (2), `tests/test_health.py` (5), `tests/test_provider_contract.py` (22), `tests/test_service_integration.py` (4), `tests/test_server_tools.py` (5), `tests/test_error_mapping.py` (10) | 48 | PASS | Mock/live schema parity, FastAPI `/api/v1/health` & `/openapi.json`, JSON Schema Draft 2020-12 tool registration, service-to-SQLite-to-provider wiring, and safe `CallToolResult(isError=True)` mapping. |
+| **`TQ-3` End-to-End MCP Protocol Tests** | `tests/test_mcp_e2e.py` (8), `tests/test_video_to_playlist_workflow.py` (5) | 13 | PASS | Full `FR-1`..`FR-5` tool calls over FastMCP (`find_similar_videos`, `find_similar_channels`, `get_recommendations`, `analyze_user_engagement`, `propose_playlist`, `confirm_playlist`) and end-to-end `SK-5` curation flow. |
+| **`TQ-4` Negative & Security Tests** | `tests/test_provider_models_and_exceptions.py` (15), `tests/test_fixture_mock_provider.py` (14), `tests/test_live_provider.py` (11), `tests/test_negative_security.py` (35) | 75 | PASS | Prompt-injection payloads attempting to auto-confirm `FR-5`, malformed IDs, `PRIVATE123A`/deleted videos, empty libraries, expired/replayed tokens, `quotaExceeded`, `youtubeSignupRequired`, 7-day OAuth refresh expiry, HTTP 429/5xx backoff, and zero-PII fixtures. |
+| **`TQ-5` Live Smoke Isolation** | `tests/test_live_smoke.py` (1, `live_api` marker) | 1 (`deselected` in default suite; `skipped` without key) | PASS | Automatically deselected by `pyproject.toml` (`-m 'not live_api'`); skips cleanly when `YOUTUBE_API_KEY` is unset. |
+| **`TQ-8` Permanent Regression Tests** | `tests/test_regressions.py` (4) | 4 | PASS | Locks `DEF-001` (`#58` UTC rollover clamping), `DEF-002` (`#28` `scripts.*` imports), `DEF-003` (`#8` comment/code block wikilink isolation), and `DEF-004` (`#73` `PlaylistService` injected `now` `date_utc` pre-flight check). |
+
+## 3. Stage 3 Agent Skill Evaluation Table (`TQ-7`)
+
+| Skill ID & Name | Evaluation Scenario | Verification Command / Harness | Observed Output | Verdict |
+|---|---|---|---|---|
+| **`SK-1` `brain-ingest`** | Validate all ingested `brain/` notes (including `ai-session` logs), YAML frontmatter schema, `brain/index.md`, and append-only `brain/log.md` entries. | `.venv/bin/python scripts/check_brain.py && .venv/bin/python scripts/validate_skills.py` | `Second Brain validation PASSED (27 markdown file(s) checked).` and `SKILL.md validation PASSED (5 skill(s) checked).` | **PASS** |
+| **`SK-2` `brain-refine`** | Audit PARA folder placement (`resources/`, `projects/`, `inbox/`), wikilink resolution, and index synchronization across all Stage 3 notes. | `.venv/bin/python scripts/check_brain.py && .venv/bin/python scripts/validate_adrs.py` | Zero broken wikilinks or schema errors across 27 notes; `ADR validation PASSED (6 numbered ADR(s) checked).` | **PASS** |
+| **`SK-3` `brain-query`** | Query the vault: *"How does FR-5 prevent prompt injection from bypassing user confirmation, and which ADR defines it?"* | `rg -n 'confirmation\|untrusted\|playlists\.insert\|playlistItems\.insert\|allowlist' brain/resources/prompt-injection-defense-for-untrusted-youtube-metadata.md brain/inbox/ai-session-2026-11-26.md` | Grounded answer retrieved from `[[prompt-injection-defense-for-untrusted-youtube-metadata]]` and `[[ai-session-2026-11-26]]` (confirming `ADR-005`/`ADR-006`, untrusted typed fields, preview before `playlists.insert`/`playlistItems.insert`, and distinct server-side confirmation token). | **PASS** |
+| **`SK-4` `local-check`** | Execute full 5-step offline build, lint, test, loopback FastAPI/FastMCP server boot, `/api/v1/health` + `/openapi.json` verification, and deterministic teardown. | `env YOUTUBE_API_KEY= YOUTUBE_OAUTH_CLIENT_ID= YOUTUBE_OAUTH_CLIENT_SECRET= YOUTUBE_OAUTH_TOKEN_PATH= .venv/bin/python scripts/run_local_check.py` | All 5 steps printed `PASS` (`local-check: PASS`) with temporary SQLite DB and child `uvicorn` process cleaned up. | **PASS** |
+| **`SK-5` `video-to-playlist`** | Validate `SKILL.md` frontmatter + `SB-3` citations and exercise the complete 5-step workflow, decline/unconfirmed guard, and adversarial prompt-injection tests offline. | `.venv/bin/python scripts/validate_skills.py && .venv/bin/pytest tests/test_video_to_playlist_workflow.py tests/test_mcp_e2e.py tests/test_negative_security.py -q` | `SKILL.md validation PASSED (5 skill(s) checked).` with zero `[WARN]` notices; `48 passed` across workflow, E2E MCP, and negative/security suites (verified within `71 passed in 1.99s` targeted run). | **PASS** |

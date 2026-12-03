@@ -1,3 +1,12 @@
+## [0.3.0-stage3] - 2026-12-03
+
+### Added
+- **SQLite WAL Repository & Quota Guard (`M1`, `REQ-DB-1`–`4`, `TQ-6`):** Implemented `SQLiteRepository` CRUD, 24h/7d metadata cache TTLs (`TBD-03`), 15-minute `pending_playlists` state transitions, atomic 10,000-unit daily `QuotaGuard`, 300-unit soft warnings (`TBD-01`), and `max_search_pages=2`.
+- **`YouTubeProvider` Boundary & Offline Fixtures (`M2`, `SE-6`, `TQ-4`, `TQ-5`):** Added Pydantic domain models, 6 safe `YouTubeMCPError` subclasses, zero-PII fixture corpus (`tests/fixtures/`), `FixtureMockProvider` with fault injection, `LiveYouTubeProvider` (OAuth 2.0 refresh + bounded 429/5xx backoff), and mock/live contract tests.
+- **Core Domain Engines (`M3`, `FR-1`–`FR-5`, `TBD-02`, `NFR-PERF-2`):** Implemented `InputValidator`, `MetadataSanitizer` (`untrusted_metadata=True`), `SimilarityService` (`0.65 / 0.25 / 0.10` weights + missing-tag `0.8667 / 0.1333` fallback + `<500 ms` 200-video benchmark), `RecommendationService`, `AnalyticsService`, and `PlaylistService` (strict ISO-8601 parsing, 0/1 knapsack packing, two-phase `propose_playlist` / `confirm_playlist` gate).
+- **FastMCP Tool Surface & E2E Tests (`M4`, `NFR-QUAL-4`, `TQ-2`, `TQ-3`):** Registered all 6 MCP tools (`FR-1`–`FR-5`) in `src/youtube_mcp/server.py` with Draft 2020-12 JSON Schemas, safe `CallToolResult(isError=True)` error mapping, service integration tests, and FastMCP E2E protocol tests.
+- **Security Hardening, `video-to-playlist` Skill & Live Smoke (`M5`, `SK-5`, `TQ-4`, `TQ-5`, `TQ-7`, `TQ-8`):** Added 35 negative/security tests, shipped `.agents/skills/video-to-playlist/SKILL.md`, added the capped 50-unit weekly `.github/workflows/live-smoke.yml` (`live_api` marker isolated from PR CI), established `docs/defect-log.md` + `tests/test_regressions.py` (`DEF-001`–`DEF-004`), recorded full Stage 3 `TQ-7` evaluations in `docs/test-results.md`, backfilled `docs/traceability-matrix.md`, and added `brain/projects/stage-3-review.md`.
+
 ## [0.2.0-stage2] - 2026-11-27
 
 ### Added
