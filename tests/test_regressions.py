@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
+import importlib
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
+
+from scripts import validate_brain
 from youtube_mcp.db import check_wal_health, get_connection, init_db, utc_today_str
+from youtube_mcp.exceptions import QuotaBudgetExceededError
+from youtube_mcp.models import VideoMetadata
+from youtube_mcp.providers.mock import FixtureMockProvider
+from youtube_mcp.quota_guard import QuotaGuard
+from youtube_mcp.repository import SQLiteRepository
+from youtube_mcp.services.playlist import PlaylistProposalRequest, PlaylistService
 
 
 def test_regression_issue_58_check_wal_health_clamping_and_utc_day_rollover(
@@ -84,3 +94,113 @@ def test_regression_issue_58_check_wal_health_clamping_and_utc_day_rollover(
         "used_today": 0,
         "remaining_quota": 10000,
     }
+
+
+def test_regression_issue_28_scripts_package_importable() -> None:
+    """Regression test for Issue #28 (DEF-002): `scripts.*` remains importable under pytest."""
+    for module_name in (
+        "scripts.validate_brain",
+        "scripts.validate_skills",
+        "scripts.validate_adrs",
+        "scripts.run_local_check",
+    ):
+        module = importlib.import_module(module_name)
+        assert module is not None
+
+
+def test_regression_issue_8_brain_validator_ignores_code_and_comments(
+    tmp_path: Path,
+) -> None:
+    """Regression test for Issue #8 (DEF-003): code/comments must not trigger broken wikilinks."""
+    brain_dir = tmp_path / "brain"
+    resources_dir = brain_dir / "resources"
+    resources_dir.mkdir(parents=True)
+    note_path = resources_dir / "sample-note.md"
+    note_path.write_text(
+        "---\n"
+        'title: "Sample Note"\n'
+        'author: "Tester"\n'
+        "created: 2026-11-28\n"
+        "tags: [test]\n"
+        "type: resource\n"
+        "---\n\n"
+        "<!-- [[non-existent-html-comment]] -->\n"
+        "%% [[non-existent-obsidian-comment]] %%\n"
+        "`[[non-existent-inline-code]]`\n"
+        "```markdown\n"
+        "[[non-existent-fenced-block]]\n"
+        "```\n"
+        "Valid self-link: [[sample-note]]\n",
+        encoding="utf-8",
+    )
+
+    # Temporarily validate against the synthetic brain root.
+    original_root = validate_brain.BRAIN_ROOT
+    try:
+        validate_brain.BRAIN_ROOT = brain_dir
+        valid_targets = validate_brain.build_valid_targets([note_path])
+        assert validate_brain.validate_note(note_path, valid_targets) == []
+
+        broken_note = resources_dir / "broken-note.md"
+        broken_note.write_text(
+            "---\n"
+            'title: "Broken Note"\n'
+            'author: "Tester"\n'
+            "created: 2026-11-28\n"
+            "tags: [test]\n"
+            "type: resource\n"
+            "---\n\n"
+            "<!-- [[ignored-comment]] -->\n"
+            "Real broken link: [[does-not-exist]]\n",
+            encoding="utf-8",
+        )
+        errors = validate_brain.validate_note(broken_note, valid_targets)
+        assert len(errors) == 1
+        assert ":10:" in errors[0]
+        assert "does-not-exist" in errors[0]
+    finally:
+        validate_brain.BRAIN_ROOT = original_root
+
+
+def test_regression_issue_73_playlist_preflight_respects_injected_now_date(
+    tmp_path: Path,
+) -> None:
+    """Regression test for Issue #73 (DEF-004).
+
+    Verifies `PlaylistService.propose_playlist` and `confirm_playlist` pass `now`'s
+    UTC date (`date_utc`) to `QuotaGuard.preflight_check` and `remaining_budget`
+    even when `now` differs from the wall-clock UTC date.
+    """
+    repo = SQLiteRepository(tmp_path / "reg73.db")
+    repo.initialize_schema()
+    guard = QuotaGuard(repo, daily_quota_budget=10_000)
+    fixtures_dir = Path(__file__).resolve().parent / "fixtures"
+    provider = FixtureMockProvider(fixtures_dir)
+    service = PlaylistService(provider=provider, quota_guard=guard, repo=repo)
+
+    past_t0 = datetime(2026, 11, 28, 12, 0, 0, tzinfo=UTC)
+    candidates = [
+        VideoMetadata(
+            video_id="vidDS000001",
+            title="Distributed Systems",
+            duration_iso="PT10M00S",
+            default_language="en",
+        )
+    ]
+    proposal = service.propose_playlist(
+        PlaylistProposalRequest(topic="systems", max_total_duration_minutes=20, language="en"),
+        candidates=candidates,
+        now=past_t0,
+    )
+    assert proposal.estimated_write_quota_cost == 100
+
+    # Exhaust quota specifically on `past_t0` UTC date (2026-11-28), not today.
+    repo.record_quota_usage("search.list", 9_950, "exhaust-past-day", now=past_t0)
+
+    with pytest.raises(QuotaBudgetExceededError):
+        service.confirm_playlist(
+            confirmation_token=proposal.confirmation_token,
+            user_confirmed=True,
+            playlist_title="Blocked Past Day",
+            now=past_t0 + timedelta(minutes=1),
+        )
