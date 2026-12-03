@@ -2,7 +2,7 @@
 
 **Project:** YouTube Video Intelligence MCP Server  
 **Maintained In:** `docs/traceability-matrix.md`  
-**Last Updated:** 2026-11-28  
+**Last Updated:** 2026-12-03  
 **Source Baseline:** [docs/srs.pdf](srs.pdf) | [docs/architecture.md](architecture.md) | [docs/adr/README.md](adr/README.md) | [docs/development-plan.md](development-plan.md)
 
 > **Status Legend:**  
@@ -45,10 +45,10 @@
 | **`TQ-2`** Integration Tests (Provider + Services + SQLite) | `#20`, `#26`, `#27`, `#44`, `#45`, `#46`, `#49`, `#61`, `#62`, `#63`, `#64` | PR `#<ADR-PR>`, PR `#33`, PR `#66`, PR `#67` | `tests/test_smoke.py`, `tests/test_health.py`, `tests/test_provider_contract.py`, `tests/test_service_integration.py` | `local-check` (`SK-4`) | [[provider-pattern-isolation]], [[sqlite-wal-mode]] |
 | **`TQ-3`** End-to-End MCP Protocol Tests (`FR-1`..`FR-5`) | `#22`, `#61`, `#62`, `#63`, `#64`, `#70` | PR `#<ARCH-PR>`, PR `#66`, PR `#67` | `tests/test_mcp_e2e.py`, `tests/test_video_to_playlist_workflow.py` | `local-check` (`SK-4`), `video-to-playlist` (`SK-5`) | [[mcp-architecture]], [[fastmcp-python-sdk]] |
 | **`TQ-4`** Negative & Security Tests (Edge Cases, OAuth 7d Expiry, Prompt Injection) | `#20`, `#22`, `#44`, `#45`, `#46`, `#49`, `#55`, `#69` | PR `#<ADR-PR>`, PR `#<ARCH-PR>`, PR `#57` | `tests/test_provider_models_and_exceptions.py`, `tests/test_fixture_mock_provider.py`, `tests/test_live_provider.py`, `tests/test_provider_contract.py`, `tests/test_sanitizer.py`, `tests/test_negative_security.py` | `video-to-playlist` (`SK-5`, Stage 3) | [[youtube-oauth2-flow]], [[prompt-injection-defense-for-untrusted-youtube-metadata]], [[provider-pattern-isolation]] |
-| **`TQ-5`** Offline Fixture-Based CI (Zero Live YouTube Calls on PRs) | `#20`, `#26`, `#27`, `#38`, `#41`, `#44`, `#45`, `#46`, `#49`, `#61`, `#62`, `#63`, `#64` | PR `#<ADR-PR>`, Stage 1 CI PR `#<CI-PR>`, PR `#33`, PR `#<M1.3-PR>`, PR `#66`, PR `#67` | `.github/workflows/ci.yml`, `tests/test_smoke.py`, `tests/test_db_wal.py`, `tests/test_health.py`, `tests/test_repository.py`, `tests/test_quota_guard.py`, `tests/test_provider_models_and_exceptions.py`, `tests/test_fixture_mock_provider.py`, `tests/test_live_provider.py`, `tests/test_provider_contract.py`, `tests/test_service_integration.py`, `tests/test_mcp_e2e.py`, `tests/fixtures/*.json` | `local-check` (`SK-4`) | [[provider-pattern-isolation]], [[youtube-api-quota-system]] |
+| **`TQ-5`** Offline Fixture-Based CI (Zero Live YouTube Calls on PRs) | `#20`, `#26`, `#27`, `#38`, `#41`, `#44`, `#45`, `#46`, `#49`, `#61`, `#62`, `#63`, `#64`, `#73` | PR `#<ADR-PR>`, Stage 1 CI PR `#<CI-PR>`, PR `#33`, PR `#<M1.3-PR>`, PR `#66`, PR `#67`, PR `#75` | `.github/workflows/ci.yml`, `.github/workflows/live-smoke.yml`, `tests/test_smoke.py`, `tests/test_db_wal.py`, `tests/test_health.py`, `tests/test_repository.py`, `tests/test_quota_guard.py`, `tests/test_provider_models_and_exceptions.py`, `tests/test_fixture_mock_provider.py`, `tests/test_live_provider.py`, `tests/test_live_smoke.py`, `tests/test_provider_contract.py`, `tests/test_service_integration.py`, `tests/test_mcp_e2e.py`, `tests/fixtures/*.json` | `local-check` (`SK-4`) | [[provider-pattern-isolation]], [[youtube-api-quota-system]] |
 | **`TQ-6`** Pre-Flight Quota Guard (Reject Before API Call) | `#20`, `#22`, `#38`, `#40`, `#41` | PR `#<ADR-PR>`, PR `#<ARCH-PR>`, PR `#<M1.2-PR>`, PR `#<M1.3-PR>` | `tests/test_quota_guard.py` | `local-check` (`SK-4`) | [[youtube-api-quota-system]], [[sqlite-wal-mode]] |
 | **`TQ-7`** Pre-Submission Agent Skill Evaluations | `#29`, `#70` | Planned | `scripts/validate_skills.py`, `tests/test_video_to_playlist_workflow.py`, Planned: `docs/test-results.md` | `brain-ingest`, `brain-refine`, `brain-query`, `local-check`, `video-to-playlist` | [[srs-requirements-index]] |
-| **`TQ-8`** Regression Tests for Every Fixed Defect | `#58` (linked per bug issue) | Ongoing | `tests/test_regressions.py` | `local-check` (`SK-4`) | [[srs-requirements-index]] |
+| **`TQ-8`** Regression Tests for Every Fixed Defect | `#58`, `#73` (linked per bug issue) | PR `#59`, PR `#75` | `docs/defect-log.md`, `tests/test_regressions.py` | `local-check` (`SK-4`) | [[srs-requirements-index]] |
 
 ---
 

@@ -2,7 +2,7 @@
 
 **Project:** YouTube Video Intelligence MCP Server  
 **Current Stage:** Stage 2 (Architecture & Design) → Stage 3 (Implementation & Verification)  
-**Last Updated:** 2026-11-28  
+**Last Updated:** 2026-12-03  
 **Traceable Artifacts:** [docs/srs.pdf](srs.pdf) | [docs/architecture.md](architecture.md) | [docs/adr/README.md](adr/README.md) | [docs/traceability-matrix.md](traceability-matrix.md)
 
 ---
@@ -25,8 +25,6 @@ Development follows vertical, testable slices governed by our Stage 2 Architectu
 | **Track A — Skills, Second Brain & QA**                   | `Pranay`      | `Rajvardhan`         | `brain-refine`, `brain-query`, `video-to-playlist`, negative/security tests (`TQ-4`), skill evals (`TQ-7`), stage reviews (`SB-2`)                                     |
 | **Track B — Architecture, Core Math & Domain Logic**      | `Abhinav`     | `Rajvardhan`         | `docs/architecture.md`, `docs/development-plan.md`, `docs/traceability-matrix.md`, `SimilarityService`, `PlaylistService`, `AnalyticsService`, `RecommendationService` |
 | **Track C — Runtime, Storage, Providers & `local-check`** | `Rajvardhan`  | `Pranay`             | `FastAPI` + `FastMCP` server (`server.py`), SQLite WAL (`db.py`), `QuotaGuard`, `YouTubeProvider` (`base.py`, `mock.py`, `live.py`), `local-check` skill (`SK-4`)      |
-
-*(Replace `<Teammate A>` and `<Teammate B>` with GitHub handles or full names before merging.)*
 
 ---
 
@@ -139,7 +137,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | `M5.1` | Write comprehensive `TQ-4` negative & security test suite (`tests/test_negative_security.py`): malformed IDs, private/deleted videos, missing tags, prompt-injection payloads attempting to auto-confirm `FR-5`, expired/replayed tokens, `quotaExceeded`, `youtubeSignupRequired`, 7-day OAuth refresh expiry, HTTP 429 backoff | `TQ-4`, `NFR-SEC-2`, `ADR-003`, `ADR-005` | `Pranay` | `#69` | 2026-12-12 |
 | `M5.2` | Implement `.agents/skills/video-to-playlist/SKILL.md` (`SK-5`) citing `brain/resources/` notes: summarize seed video → `find_similar_videos` → `propose_playlist` → pause for explicit human confirmation → `confirm_playlist` → summarize created playlist | `SK-5`, `FR-1`, `FR-5`, `SB-3` | `Pranay` | `#70` | 2026-12-13 |
-| `M5.3` | Add scheduled live-quota smoke workflow (optional, strictly capped, never triggered on PRs) and regression tests (`TQ-8`) for any defects discovered during integration | `TQ-5`, `TQ-8` | `<Teammate B>` | `#<ID>` | 2026-12-13 |
+| `M5.3` | Add scheduled live-quota smoke workflow (optional, strictly capped, never triggered on PRs) and regression tests (`TQ-8`) for any defects discovered during integration | `TQ-5`, `TQ-8` | `Raj Vardhan` | `#73` | 2026-12-13 |
 | `M5.4` | Run full `TQ-7` skill evals (all 5 skills), update `docs/test-results.md`, `docs/traceability-matrix.md`, `brain/projects/stage-3-review.md`, `CHANGELOG.md`, and tag Stage 3 release | `TQ-7`, `SE-5`, `SB-2` | `All` | `#<ID>` | 2026-12-14 |
 
 **Exit Criteria:** Full `pytest` suite passes in `<15s` offline; all 5 Agent Skills pass `TQ-7` evaluations; traceability matrix has zero unlinked requirements.
