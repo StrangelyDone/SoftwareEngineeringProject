@@ -1,0 +1,45 @@
+name: Scheduled Live Quota Smoke
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      quota_budget:
+        description: "Strict maximum daily quota budget for the live smoke run"
+        required: false
+        default: "50"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  live-smoke:
+    name: Live YouTube API Smoke (Capped 50 Units)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install package and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run capped live YouTube API smoke test
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          DAILY_QUOTA_BUDGET: ${{ inputs.quota_budget || '50' }}
+        run: |
+          if [ -z "${YOUTUBE_API_KEY}" ]; then
+            echo "[SKIP] YOUTUBE_API_KEY secret is not configured; exiting cleanly without calling the YouTube API."
+            exit 0
+          fi
+          pytest -v -m live_api tests/test_live_smoke.py

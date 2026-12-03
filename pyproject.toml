@@ -32,3 +32,7 @@ target-version = "py311"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "live_api: live YouTube Data API v3 smoke tests (never run in PR CI)",
+]
+addopts = "-m 'not live_api'"

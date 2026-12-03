@@ -15,7 +15,7 @@ from youtube_mcp.exceptions import (
 from youtube_mcp.models import VideoMetadata
 from youtube_mcp.providers.base import YouTubeProvider
 from youtube_mcp.quota_guard import QuotaGuard, QuotaOperation
-from youtube_mcp.repository import SQLiteRepository, format_utc
+from youtube_mcp.repository import SQLiteRepository, format_utc, utc_date_str
 from youtube_mcp.sanitizer import InputValidator, MetadataSanitizer
 from youtube_mcp.services._cache import load_videos_with_cache
 from youtube_mcp.services.duration import resolve_video_duration_seconds
@@ -235,6 +235,8 @@ class PlaylistService:
 
         quota_guard = self._require_quota_guard()
         repo = self._require_repo()
+        current_utc = now.astimezone(UTC) if now is not None else datetime.now(UTC)
+        target_date = utc_date_str(current_utc)
         quota_used = 0
         quota_warning: str | None = None
 
@@ -247,14 +249,18 @@ class PlaylistService:
                 QuotaOperation("videos.list", count=1, cached=False),
             ]
             decision = quota_guard.preflight_check(
-                quota_guard.estimate_cost(planned), "FR-5:propose_playlist"
+                quota_guard.estimate_cost(planned),
+                "FR-5:propose_playlist",
+                date_utc=target_date,
             )
             quota_warning = decision.quota_warning
 
             search_page = provider.search_videos(
                 topic, max_results=25, language=normalized_lang
             )
-            quota_guard.commit_usage("search.list", 100, "FR-5:propose_playlist", now=now)
+            quota_guard.commit_usage(
+                "search.list", 100, "FR-5:propose_playlist", now=current_utc
+            )
             quota_used += 100
 
             raw_candidates, vid_cost = load_videos_with_cache(
@@ -317,7 +323,7 @@ class PlaylistService:
             estimated_write_quota_cost=draft.estimated_quota_cost,
             requires_explicit_user_confirmation=True,
             quota_used=quota_used,
-            remaining_daily_quota=quota_guard.remaining_budget(),
+            remaining_daily_quota=quota_guard.remaining_budget(date_utc=target_date),
             quota_warning=quota_warning,
         )
 
@@ -365,11 +371,16 @@ class PlaylistService:
                 remediation="Run propose_playlist again and confirm within 15 minutes.",
             )
 
+        current_utc = now.astimezone(UTC) if now is not None else datetime.now(UTC)
+        target_date = utc_date_str(current_utc)
+
         required_write_cost = quota_guard.estimate_playlist_write_cost(
             len(draft.selected_video_ids)
         )
         decision = quota_guard.preflight_check(
-            required_write_cost, "FR-5:confirm_playlist"
+            required_write_cost,
+            "FR-5:confirm_playlist",
+            date_utc=target_date,
         )
 
         # Atomically claim the single-use PENDING token before performing external writes so
@@ -387,7 +398,6 @@ class PlaylistService:
             preserve_newlines=True,
         )
 
-        current_utc = now.astimezone(UTC) if now is not None else datetime.now(UTC)
         quota_used = 0
         try:
             created = provider.create_playlist(
@@ -418,7 +428,7 @@ class PlaylistService:
             privacy_status=created.privacy_status,
             items_added=len(draft.selected_video_ids),
             quota_used=quota_used,
-            remaining_daily_quota=quota_guard.remaining_budget(),
+            remaining_daily_quota=quota_guard.remaining_budget(date_utc=target_date),
             quota_warning=decision.quota_warning,
         )
 
