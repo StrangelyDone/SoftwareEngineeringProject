@@ -61,7 +61,7 @@
 | **`SE-4`** Development Plan & Task Breakdown (`docs/development-plan.md`) | `#31`, `#42`, `#74` | `PR #32`, `PR #43`, `PR #65`, `PR #74 (Pending)` | Peer Review Checklist | `brain-query` (`SK-3`) | [[srs-requirements-index]] |
 | **`SE-5`** Live Traceability Matrix (`docs/traceability-matrix.md`) | `#31`, `#41`, `#61`, `#62`, `#63`, `#64`, `#73`, `#74` | `PR #32`, `PR #54`, `PR #66`, `PR #67`, `PR #68`, `PR #75`, `PR #74`, `PR #76` | `tests/test_service_integration.py`, `tests/test_mcp_e2e.py`, Peer Review & Link Check | `brain-query` (`SK-3`) | [[srs-requirements-index]] |
 | **`SE-6`** Abstract `YouTubeProvider` Boundary (`src/youtube_mcp/providers/`) | `#20`, `#22`, `#26`, `#44`, `#45`, `#46`, `#49` | `PR #21`, `PR #23`, `PR #33`, `PR #46`, `PR #48`, `PR #50`, `PR #51` | `tests/test_smoke.py`, `tests/test_provider_models_and_exceptions.py`, `tests/test_fixture_mock_provider.py`, `tests/test_live_provider.py`, `tests/test_provider_contract.py` | `local-check` (`SK-4`) | [[provider-pattern-isolation]] |
-| **`SE-7`** HTTP Health (`GET /api/v1/health`) & OpenAPI (`/openapi.json`) | `#20`, `#22`, `#26`, `#27` | `PR #21`, `PR #23`, `PR #33`, `PR #34` | `tests/test_smoke.py`, `tests/test_health.py` | `local-check` (`SK-4`) | [[fastmcp-python-sdk]], [[mcp-architecture]] |
+| **`SE-7`** HTTP Health (`GET /api/v1/health`), OpenAPI (`/openapi.json`) & User/API Documentation | `#20`, `#22`, `#26`, `#27`, `#79` | `PR #21`, `PR #23`, `PR #33`, `PR #34`, `PR #80` | `tests/test_smoke.py`, `tests/test_health.py`, `README.md`, `docs/user-guide.md`, `docs/api-reference.md`, `docs/openapi.json` | `local-check` (`SK-4`) | [[fastmcp-python-sdk]], [[mcp-architecture]] |
 
 ---
 
