@@ -6,6 +6,7 @@ framing on `stdout` is never corrupted.
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 import sqlite3
@@ -394,13 +395,22 @@ def _create_fastapi_app(services: ServerDependencies) -> FastAPI:
         async with fastapi_app.state.mcp.session_manager.run():
             yield
 
-    fastapi_app = FastAPI(
-        title="YouTube Video Intelligence MCP Server",
-        version=__version__,
-        docs_url="/docs",
-        openapi_url="/openapi.json",
-        lifespan=lifespan,
-    )
+    fastapi_kwargs: dict[str, Any] = {
+        "title": "YouTube Video Intelligence MCP Server",
+        "version": __version__,
+        "docs_url": "/docs",
+        "openapi_url": "/openapi.json",
+        "lifespan": lifespan,
+    }
+    if "telemetry" in inspect.signature(FastAPI.__init__).parameters:
+        fastapi_kwargs["telemetry"] = {
+            "tracing": False,
+            "metrics": False,
+            "logs": False,
+            "operation_spans": False,
+        }
+
+    fastapi_app = FastAPI(**fastapi_kwargs)
     fastapi_app.state.settings = services.settings
     fastapi_app.state.provider = services.provider
     fastapi_app.state.repository = services.repository
