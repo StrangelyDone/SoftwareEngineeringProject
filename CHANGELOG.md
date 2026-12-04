@@ -1,3 +1,18 @@
+## [1.0.0] - 2026-12-05
+
+### Added
+- **User & Developer Documentation (`SE-7`, `#79`, `PR #80`):** Added root `README.md`, `docs/user-guide.md`, `docs/api-reference.md`, exported static `docs/openapi.json` (`OpenAPI 3.1.0`), and registered the `youtube-mcp` console entrypoint in `pyproject.toml`.
+- **Local OAuth 2.0 Login Helper (`PR #82`):** Added `scripts/oauth_login.py` using Python stdlib + `httpx` with ephemeral `127.0.0.1` loopback callback, `state` verification, `access_type=offline&prompt=consent`, `0o600` atomic token storage, and zero secret console output; updated `docs/user-guide.md` with `oauth_login.py` and `~/.copilot/mcp-config.json` setup.
+- **Stage 4 Governance & Traceability (`SB-1`, `SB-2`, `SE-4`, `SE-5`, `#85`):** Completed `brain-refine` vault audit, added `brain/projects/stage-4-review.md`, synchronized `brain/index.md` and `brain/log.md`, and reconciled `docs/traceability-matrix.md`, `docs/development-plan.md`, and `docs/defect-log.md` through `PR #84` / Issue `#85`.
+
+### Fixed
+- **FastAPI + OpenTelemetry 1.46 Compatibility (`PR #82`):** Guarded `FastAPI.__init__` in `src/youtube_mcp/server.py` to disable unused native telemetry and capped `opentelemetry-api<1.46.0` in `pyproject.toml`, resolving CI `TypeError` failures in `TestClient` routes.
+- **Resilient Live Playlist & Upload Fetching (`DEF-005`, `#83`, `PR #84`):** Added `safe_get_playlist_items()` in `src/youtube_mcp/services/_cache.py` to skip `HTTP 404 playlistNotFound` playlists/uploads with a `WARNING` log across `AnalyticsService` (`FR-4`), `RecommendationService` (`FR-3`), and `SimilarityService._load_channel_uploads` (`FR-2`), backed by `TQ-8` regression coverage in `tests/test_regressions.py`.
+
+### Verified System Summary (`v1.0.0`)
+- **Functional Tools (`FR-1`–`FR-5`):** `find_similar_videos`, `find_similar_channels`, `get_recommendations`, `analyze_user_engagement`, `propose_playlist`, and two-phase gated `confirm_playlist`.
+- **Quality & Safety (`TQ-1`–`TQ-8`, `SE-1`–`SE-7`):** 239 offline tests passing (`< 15s`), SQLite WAL mode with atomic 10,000-unit daily `QuotaGuard`, zero-PII fixtures, `DEF-001`–`DEF-005` regression coverage, and `SK-1`–`SK-5` validated Agent Skills.
+
 ## [0.3.0-stage3] - 2026-12-03
 
 ### Added

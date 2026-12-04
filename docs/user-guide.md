@@ -50,6 +50,11 @@ python scripts/run_local_check.py
      - `https://www.googleapis.com/auth/youtube` (or `https://www.googleapis.com/auth/youtube.force-ssl`) for `FR-5` playlist creation.
    - **7-Day Refresh Token Expiry (`TQ-4`):** Google Cloud OAuth apps in `Testing` publishing status issue refresh tokens that expire after **7 days**. When expired, re-run your local OAuth consent flow to regenerate the token JSON file.
 5. Ensure the signed-in Google account has an active YouTube channel at `youtube.com` (otherwise `playlists.insert` returns `youtubeSignupRequired`).
+6. Configure `YOUTUBE_OAUTH_CLIENT_ID`, `YOUTUBE_OAUTH_CLIENT_SECRET`, and (optionally) `YOUTUBE_OAUTH_TOKEN_PATH` in `.env`, then run the one-time local OAuth login helper:
+   ```bash
+   python scripts/oauth_login.py
+   ```
+   This starts a temporary loopback HTTP server on `127.0.0.1` (`port=0`), opens Google's OAuth 2.0 consent prompt with `access_type=offline` and `prompt=consent` for `youtube.readonly` and `youtube.force-ssl`, exchanges the code after verifying `state`, and writes the git-ignored token JSON (defaulting to `token.json`) with `0o600` permissions on POSIX.
 
 ---
 
@@ -102,7 +107,25 @@ The MCP server runs cleanly over `stdio` via `python -m youtube_mcp.server` or t
 }
 ```
 
-### Option B: Claude Desktop (`claude_desktop_config.json`)
+### Option B: GitHub Copilot / VS Code Copilot CLI (`~/.copilot/mcp-config.json`)
+
+```json
+{
+  "mcpServers": {
+    "youtube-video-intelligence": {
+      "type": "stdio",
+      "command": "/absolute/path/to/youtube-mcp/.venv/bin/python",
+      "args": ["-m", "youtube_mcp.server"],
+      "env": {
+        "DATABASE_URL": "sqlite:////absolute/path/to/youtube-mcp/data/youtube_mcp.db",
+        "LOG_LEVEL": "INFO"
+      }
+    }
+  }
+}
+```
+
+### Option C: Claude Desktop (`claude_desktop_config.json`)
 
 ```json
 {
@@ -140,7 +163,7 @@ The MCP server runs cleanly over `stdio` via `python -m youtube_mcp.server` or t
 |---|---|---|
 | `QUOTA_BUDGET_EXCEEDED` (`quotaExceeded`) | Daily `10,000`-unit limit reached in `quota_ledger` or Google Cloud project | Wait for UTC midnight quota reset, reduce `limit`, or rely on warm SQLite cache hits (`24h` video / `7d` channel TTL). |
 | `YOUTUBE_SIGNUP_REQUIRED` (`youtubeSignupRequired`) | Authenticated Google account has no YouTube channel | Open YouTube while signed in with that account, create a channel, and re-run `propose_playlist` → `confirm_playlist`. |
-| `OAUTH_REAUTH_REQUIRED` (`invalid_grant`) | OAuth token missing or 7-day Testing-mode refresh token expired | Re-run local OAuth authorization to save a fresh token JSON at `YOUTUBE_OAUTH_TOKEN_PATH`. |
+| `OAUTH_REAUTH_REQUIRED` (`invalid_grant`) | OAuth token missing or 7-day Testing-mode refresh token expired | Re-run `python scripts/oauth_login.py` to regenerate the git-ignored token JSON at `YOUTUBE_OAUTH_TOKEN_PATH` (default `token.json`). |
 | `INVALID_IDENTIFIER` | Malformed video URL/ID, channel ID/`@handle`, or ISO 639-1 code | Pass a valid 11-char video ID, `youtube.com`/`youtu.be` URL, `@handle`, 24-char `UC...` ID, or 2-letter code like `en`. |
 | `VIDEO_UNAVAILABLE` | Video/channel is private, deleted, or missing | Retry with a public, accessible video or channel identifier. |
 | `CONFIRMATION_REQUIRED` | `user_confirmed` was not `true`, or token expired (>15m) / already used | Run `propose_playlist` again to obtain a fresh `confirmation_token`, then explicitly confirm creation. |
