@@ -9,7 +9,7 @@
 > - `#1`–`#19` — Completed Stage 1 Issues & PRs (`#1`, `#3`, `#6`, `#7`, `#9`, `#11`, `#12`, `#15`, `#17`, `#19`).  
 > - `#20`–`#37` — Completed Stage 2 Issues & PRs (ADRs, Architecture, Plan/Matrix, Server Skeleton, `local-check`, `TQ-7` evals, Stage 2 Review).  
 > - `#38`–`#78` — Completed Stage 3 Issues & PRs across Milestones `M1` (`#38`–`#41` / `PR #52`–`#54`), `M2` (`#44`–`#49` / `PR #46`, `#48`, `#50`, `#51`), `M3` (`#55`–`#60`), `M4` (`#61`–`#68`), and `M5` (`#69`–`#74` / `PR #71`, `#72`, `#75`, `#76`, `#78`).  
-> - `#79`–`#85` — Stage 4 Live Integration & `v1.0.0` Release (`SE-7` Docs `PR #80`, OAuth helper & telemetry fix `PR #82`, `DEF-005` `playlistNotFound` fix `PR #84`, Stage 4 Final Review Issue `#85`).
+> - `#79`–`#85` — Stage 4 Live Integration & `v1.0.0` Release (`SE-7` Docs `PR #80`, OAuth helper & telemetry fix `PR #82`, `DEF-005` `playlistNotFound` fix `PR #84`, Stage 4 Final Review Issue `#85` / `PR #86`).
 
 ---
 
@@ -59,7 +59,7 @@
 | **`SE-2`** System Architecture, UML & ER Diagrams (`docs/architecture.md`) | `#22` | `PR #23` | Mermaid Syntax Render Check | `brain-query` (`SK-3`) | [[mcp-architecture]], [[sqlite-wal-mode]], [[provider-pattern-isolation]] |
 | **`SE-3`** Architecture Decision Records (`docs/adr/001..006`) | `#20` | `PR #21` | `scripts/validate_adrs.py` | `brain-query` (`SK-3`) | [[fastmcp-python-sdk]], [[sqlite-wal-mode]], [[provider-pattern-isolation]], [[youtube-api-quota-system]] |
 | **`SE-4`** Development Plan & Task Breakdown (`docs/development-plan.md`) | `#31`, `#42`, `#74`, `#85` | `PR #32`, `PR #43`, `PR #65`, `PR #76` | Peer Review Checklist | `brain-query` (`SK-3`) | [[srs-requirements-index]] |
-| **`SE-5`** Live Traceability Matrix (`docs/traceability-matrix.md`) | `#31`, `#41`, `#61`, `#62`, `#63`, `#64`, `#73`, `#74`, `#79`, `#85` | `PR #32`, `PR #54`, `PR #66`, `PR #67`, `PR #68`, `PR #75`, `PR #76`, `PR #78`, `PR #80` | `tests/test_service_integration.py`, `tests/test_mcp_e2e.py`, Peer Review & Link Check | `brain-query` (`SK-3`) | [[srs-requirements-index]] |
+| **`SE-5`** Live Traceability Matrix (`docs/traceability-matrix.md`) | `#31`, `#41`, `#61`, `#62`, `#63`, `#64`, `#73`, `#74`, `#79`, `#85` | `PR #32`, `PR #54`, `PR #66`, `PR #67`, `PR #68`, `PR #75`, `PR #76`, `PR #78`, `PR #80`, `PR #86` | `tests/test_service_integration.py`, `tests/test_mcp_e2e.py`, Peer Review & Link Check | `brain-query` (`SK-3`) | [[srs-requirements-index]] |
 | **`SE-6`** Abstract `YouTubeProvider` Boundary (`src/youtube_mcp/providers/`) | `#20`, `#22`, `#26`, `#44`, `#45`, `#46`, `#49` | `PR #21`, `PR #23`, `PR #33`, `PR #46`, `PR #48`, `PR #50`, `PR #51` | `tests/test_smoke.py`, `tests/test_provider_models_and_exceptions.py`, `tests/test_fixture_mock_provider.py`, `tests/test_live_provider.py`, `tests/test_provider_contract.py` | `local-check` (`SK-4`) | [[provider-pattern-isolation]] |
 | **`SE-7`** HTTP Health (`GET /api/v1/health`), OpenAPI (`/openapi.json`) & User/API Documentation | `#20`, `#22`, `#26`, `#27`, `#79`, `#85` | `PR #21`, `PR #23`, `PR #33`, `PR #34`, `PR #80`, `PR #82` | `tests/test_smoke.py`, `tests/test_health.py`, `README.md`, `docs/user-guide.md`, `docs/api-reference.md`, `docs/openapi.json`, `scripts/oauth_login.py` | `local-check` (`SK-4`) | [[fastmcp-python-sdk]], [[mcp-architecture]] |
 
@@ -70,7 +70,7 @@
 | Requirement ID | GitHub Issue | PR | Automated Test | Agent Skill | Second Brain Note |
 |---|---|---|---|---|---|
 | **`SB-1`** PARA Vault Structure, YAML Frontmatter & `[[wikilinks]]` | `#4`, `#85` | `PR #7` | `scripts/check_brain.py` / `scripts/validate_brain.py` (CI) | `brain-ingest` (`SK-1`), `brain-refine` (`SK-2`) | [[srs-requirements-index]] |
-| **`SB-2`** Stage Review Notes & Reflections | `#4`, `#30`, `#74`, `#85` | `PR #7`, `PR #37`, `PR #76` | `scripts/check_brain.py` / `scripts/validate_brain.py` (CI) | `brain-refine` (`SK-2`) | [[stage-1-review]], [[stage-2-review]], [[stage-3-review]], [[stage-4-review]] |
+| **`SB-2`** Stage Review Notes & Reflections | `#4`, `#30`, `#74`, `#85` | `PR #7`, `PR #37`, `PR #76`, `PR #86` | `scripts/check_brain.py` / `scripts/validate_brain.py` (CI) | `brain-refine` (`SK-2`) | [[stage-1-review]], [[stage-2-review]], [[stage-3-review]], [[stage-4-review]] |
 | **`SB-3`** Explicit `brain/` Citations in Every ADR & Skill | `#16`, `#20`, `#70` | `PR #17`, `PR #21`, `PR #72` | `scripts/validate_skills.py`, `scripts/validate_adrs.py`, `tests/test_video_to_playlist_workflow.py` | `brain-query` (`SK-3`), `brain-refine` (`SK-2`) | [[mcp-architecture]], [[fastmcp-python-sdk]], [[sqlite-wal-mode]], [[provider-pattern-isolation]] |
 | **`SB-4`** Root AI Contract (`AGENTS.md`) | `#5`, `#18` | `PR #6`, `PR #19` | CI Lint & Secret Scan | All Skills (`SK-1`–`SK-5`) | [[srs-requirements-index]] |
 | **`SB-5`** PR-Gated Changes to Code, Skills, Docs & `brain/` | `#2` | `PR #3` | GitHub Branch Protection + `.github/workflows/ci.yml` | All Skills (`SK-1`–`SK-5`) | [[srs-requirements-index]] |
