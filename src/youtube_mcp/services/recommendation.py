@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import statistics
 from collections import Counter
@@ -14,7 +15,7 @@ from youtube_mcp.providers.base import YouTubeProvider
 from youtube_mcp.quota_guard import QuotaGuard, QuotaOperation
 from youtube_mcp.repository import SQLiteRepository
 from youtube_mcp.sanitizer import MetadataSanitizer
-from youtube_mcp.services._cache import load_videos_with_cache
+from youtube_mcp.services._cache import load_videos_with_cache, safe_get_playlist_items
 from youtube_mcp.services.duration import resolve_video_duration_seconds
 from youtube_mcp.services.similarity import (
     SimilarityService,
@@ -24,6 +25,8 @@ from youtube_mcp.services.similarity import (
     _weighted_video_counts,
     normalize_and_tokenize,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class ProfileSummary(BaseModel):
@@ -337,23 +340,31 @@ class RecommendationService:
                 quota_guard.estimate_cost(pl_ops), "FR-3:get_recommendations:playlists"
             )
             for pl in playlists:
-                item_ids = provider.get_playlist_items(pl.playlist_id, max_results=bounded_lib)
-                quota_guard.commit_usage("playlistItems.list", 1, "FR-3:get_recommendations")
-                quota_used += 1
+                item_ids, item_cost = safe_get_playlist_items(
+                    pl.playlist_id,
+                    provider=provider,
+                    quota_guard=quota_guard,
+                    workflow_context="FR-3:get_recommendations",
+                    max_results=bounded_lib,
+                    logger=logger,
+                )
+                quota_used += item_cost
                 playlist_video_ids.extend(item_ids)
 
         known_by_id = {v.video_id: v for v in liked_videos}
         needed_pl_ids = list(
             dict.fromkeys(vid for vid in playlist_video_ids if vid not in known_by_id)
         )
-        playlist_videos, pl_vid_cost = load_videos_with_cache(
-            needed_pl_ids,
-            provider=provider,
-            quota_guard=quota_guard,
-            repo=self.repo,
-            workflow_context="FR-3:get_recommendations",
-        )
-        quota_used += pl_vid_cost
+        playlist_videos: list[VideoMetadata] = []
+        if needed_pl_ids:
+            playlist_videos, pl_vid_cost = load_videos_with_cache(
+                needed_pl_ids,
+                provider=provider,
+                quota_guard=quota_guard,
+                repo=self.repo,
+                workflow_context="FR-3:get_recommendations",
+            )
+            quota_used += pl_vid_cost
 
         profile = self.build_interest_profile(
             liked_videos=liked_videos,
@@ -371,11 +382,15 @@ class RecommendationService:
                         quota_guard.estimate_cost([QuotaOperation("playlistItems.list", count=1)]),
                         "FR-3:get_recommendations:sub_uploads",
                     )
-                    up_ids = provider.get_playlist_items(ch.uploads_playlist_id, max_results=10)
-                    quota_guard.commit_usage(
-                        "playlistItems.list", 1, "FR-3:get_recommendations"
+                    up_ids, up_cost = safe_get_playlist_items(
+                        ch.uploads_playlist_id,
+                        provider=provider,
+                        quota_guard=quota_guard,
+                        workflow_context="FR-3:get_recommendations",
+                        max_results=10,
+                        logger=logger,
                     )
-                    quota_used += 1
+                    quota_used += up_cost
                     candidate_ids.extend(up_ids)
 
             query = (
@@ -391,14 +406,16 @@ class RecommendationService:
             unseen_cand_ids = list(
                 dict.fromkeys(vid for vid in candidate_ids if vid not in profile.seen_video_ids)
             )
-            candidate_pool, cand_cost = load_videos_with_cache(
-                unseen_cand_ids,
-                provider=provider,
-                quota_guard=quota_guard,
-                repo=self.repo,
-                workflow_context="FR-3:get_recommendations",
-            )
-            quota_used += cand_cost
+            candidate_pool: list[VideoMetadata] = []
+            if unseen_cand_ids:
+                candidate_pool, cand_cost = load_videos_with_cache(
+                    unseen_cand_ids,
+                    provider=provider,
+                    quota_guard=quota_guard,
+                    repo=self.repo,
+                    workflow_context="FR-3:get_recommendations",
+                )
+                quota_used += cand_cost
 
         ranked = self.rank_recommendations(
             profile,

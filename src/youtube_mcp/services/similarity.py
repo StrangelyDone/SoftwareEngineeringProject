@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 import unicodedata
@@ -16,6 +17,9 @@ from youtube_mcp.providers.base import YouTubeProvider
 from youtube_mcp.quota_guard import QuotaGuard, QuotaOperation
 from youtube_mcp.repository import SQLiteRepository
 from youtube_mcp.sanitizer import InputValidator, MetadataSanitizer
+from youtube_mcp.services._cache import safe_get_playlist_items
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_W_TFIDF = 0.65
 DEFAULT_W_TAGS = 0.25
@@ -746,12 +750,20 @@ class SimilarityService:
     ) -> tuple[list[VideoMetadata], int]:
         provider = self._require_provider()
         quota_guard = self._require_quota_guard()
-        item_ids = provider.get_playlist_items(uploads_playlist_id, max_results=20)
-        quota_guard.commit_usage("playlistItems.list", 1, workflow_context)
+        item_ids, item_cost = safe_get_playlist_items(
+            uploads_playlist_id,
+            provider=provider,
+            quota_guard=quota_guard,
+            workflow_context=workflow_context,
+            max_results=20,
+            logger=logger,
+        )
+        if not item_ids:
+            return [], item_cost
         videos, vid_cost = self._load_videos_with_cache(
             item_ids, workflow_context=workflow_context
         )
-        return videos, 1 + vid_cost
+        return videos, item_cost + vid_cost
 
     def _build_video_search_query(self, seed: VideoMetadata) -> str:
         if seed.tags:

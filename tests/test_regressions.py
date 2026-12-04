@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import logging
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -11,12 +12,15 @@ import pytest
 
 from scripts import validate_brain
 from youtube_mcp.db import check_wal_health, get_connection, init_db, utc_today_str
-from youtube_mcp.exceptions import QuotaBudgetExceededError
-from youtube_mcp.models import VideoMetadata
+from youtube_mcp.exceptions import QuotaBudgetExceededError, VideoUnavailableError
+from youtube_mcp.models import PlaylistSummary, VideoMetadata
 from youtube_mcp.providers.mock import FixtureMockProvider
 from youtube_mcp.quota_guard import QuotaGuard
 from youtube_mcp.repository import SQLiteRepository
+from youtube_mcp.services.analytics import AnalyticsService
 from youtube_mcp.services.playlist import PlaylistProposalRequest, PlaylistService
+from youtube_mcp.services.recommendation import RecommendationService
+from youtube_mcp.services.similarity import SimilarityService
 
 
 def test_regression_issue_58_check_wal_health_clamping_and_utc_day_rollover(
@@ -204,3 +208,135 @@ def test_regression_issue_73_playlist_preflight_respects_injected_now_date(
             playlist_title="Blocked Past Day",
             now=past_t0 + timedelta(minutes=1),
         )
+
+
+def test_regression_issue_83_partial_playlist_404_resilience(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Regression test for Issue #83 (DEF-005).
+
+    Verifies that transient/inaccessible playlists returning `VideoUnavailableError`
+    (`HTTP 404 playlistNotFound`) do not abort `AnalyticsService.analyze_engagement`,
+    `RecommendationService.get_recommendations`, or `SimilarityService.find_similar_channels`,
+    while missing seed channels still fail loudly with `VideoUnavailableError`.
+    """
+
+    class _PartialPlaylist404Provider(FixtureMockProvider):
+        def __init__(self, fixtures_dir: Path, unavailable_ids: set[str]) -> None:
+            super().__init__(fixtures_dir)
+            self.unavailable_ids = unavailable_ids
+            self.get_videos_calls: list[list[str]] = []
+
+        def get_user_playlists(self, max_results: int = 50) -> list[PlaylistSummary]:
+            base = super().get_user_playlists(max_results=max_results)
+            return [
+                PlaylistSummary(
+                    playlist_id="PLmissing404_1",
+                    title="Watch Later",
+                    description="",
+                    item_count=5,
+                    privacy_status="private",
+                ),
+                PlaylistSummary(
+                    playlist_id="PLmissing404_2",
+                    title="Deleted Favorites",
+                    description="",
+                    item_count=2,
+                    privacy_status="private",
+                ),
+                base[1],  # PLsynthetic002
+            ][:max_results]
+
+        def get_playlist_items(self, playlist_id: str, max_results: int = 50) -> list[str]:
+            if playlist_id in self.unavailable_ids:
+                raise VideoUnavailableError(f"Playlist {playlist_id} not found (playlistNotFound).")
+            return super().get_playlist_items(playlist_id, max_results=max_results)
+
+        def get_videos(self, video_ids: list[str]) -> list[VideoMetadata]:
+            self.get_videos_calls.append(list(video_ids))
+            return super().get_videos(video_ids)
+
+    fixtures_dir = Path(__file__).resolve().parent / "fixtures"
+    repo = SQLiteRepository(tmp_path / "reg83.db")
+    repo.initialize_schema()
+    guard = QuotaGuard(repo, daily_quota_budget=10_000)
+
+    # 1. AnalyticsService: 2 of 3 playlists raise VideoUnavailableError; 1 succeeds.
+    analytics_provider = _PartialPlaylist404Provider(
+        fixtures_dir, unavailable_ids={"PLmissing404_1", "PLmissing404_2"}
+    )
+    analytics = AnalyticsService(provider=analytics_provider, quota_guard=guard, repo=repo)
+
+    with caplog.at_level(logging.WARNING):
+        report = analytics.analyze_engagement()
+
+    assert report.liked_video_count == 4
+    assert report.subscription_count == 3
+    assert report.playlist_count == 3
+    # 4 liked videos + 3 distinct videos from readable PLsynthetic002.
+    assert report.unique_video_count == 7
+    assert [] not in analytics_provider.get_videos_calls
+    assert "PLmissing404_1" in caplog.text
+    assert "PLmissing404_2" in caplog.text
+
+    # Also verify get_videos([]) is never called when all playlists fail on a fresh repo.
+    all_fail_repo = SQLiteRepository(tmp_path / "reg83_empty.db")
+    all_fail_repo.initialize_schema()
+    all_fail_provider = _PartialPlaylist404Provider(
+        fixtures_dir, unavailable_ids={"PLmissing404_1", "PLmissing404_2", "PLsynthetic002"}
+    )
+    all_fail_analytics = AnalyticsService(
+        provider=all_fail_provider,
+        quota_guard=QuotaGuard(all_fail_repo, daily_quota_budget=10_000),
+        repo=all_fail_repo,
+    )
+    empty_pl_report = all_fail_analytics.analyze_engagement()
+    assert empty_pl_report.unique_video_count == 4
+    assert all_fail_provider.get_videos_calls == []
+
+    # 2. RecommendationService: 2 user playlists AND 1 subscribed channel's uploads fail.
+    rec_repo = SQLiteRepository(tmp_path / "reg83_rec.db")
+    rec_repo.initialize_schema()
+    rec_provider = _PartialPlaylist404Provider(
+        fixtures_dir,
+        unavailable_ids={"PLmissing404_1", "PLmissing404_2", "UUsynthetic001"},
+    )
+    recs_service = RecommendationService(
+        provider=rec_provider,
+        quota_guard=QuotaGuard(rec_repo, daily_quota_budget=10_000),
+        repo=rec_repo,
+    )
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        recs = recs_service.recommend_for_user(limit=5)
+
+    assert recs.profile_summary.source_counts == {
+        "likes": 4,
+        "subscriptions": 3,
+        "playlists": 3,
+    }
+    assert len(recs.recommendations) >= 1
+    assert "UUsynthetic001" in caplog.text
+
+    # 3. SimilarityService: uploads 404 falls back to channel metadata; bad seed still raises.
+    sim_repo = SQLiteRepository(tmp_path / "reg83_sim.db")
+    sim_repo.initialize_schema()
+    sim_service = SimilarityService(
+        provider=rec_provider,
+        quota_guard=QuotaGuard(sim_repo, daily_quota_budget=10_000),
+        repo=sim_repo,
+    )
+    candidate_channels = [
+        ch
+        for ch in rec_provider.get_user_subscriptions()
+        if ch.channel_id != "UCsynthetic001"
+    ]
+    similar_channels = sim_service.find_similar_channels(
+        "@systems-lab", limit=3, candidates=candidate_channels
+    )
+    assert similar_channels.seed_channel_id == "UCsynthetic001"
+    assert len(similar_channels.results) >= 1
+
+    with pytest.raises(VideoUnavailableError):
+        sim_service.find_similar_channels("@nonexistent-channel-xyz", limit=3)
