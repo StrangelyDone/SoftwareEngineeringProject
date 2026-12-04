@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import logging
+
+from youtube_mcp.exceptions import VideoUnavailableError
 from youtube_mcp.models import VideoMetadata
 from youtube_mcp.providers.base import YouTubeProvider
 from youtube_mcp.quota_guard import QuotaGuard, QuotaOperation
@@ -53,3 +56,28 @@ def load_videos_with_cache(
         elif vid in fetched:
             ordered.append(fetched[vid])
     return ordered, cost
+
+
+def safe_get_playlist_items(
+    playlist_id: str,
+    *,
+    provider: YouTubeProvider,
+    quota_guard: QuotaGuard,
+    workflow_context: str,
+    max_results: int = 50,
+    logger: logging.Logger | None = None,
+) -> tuple[list[str], int]:
+    """Fetch playlist item IDs, committing 1 unit and skipping on `VideoUnavailableError`."""
+    try:
+        item_ids = provider.get_playlist_items(playlist_id, max_results=max_results)
+    except VideoUnavailableError:
+        quota_guard.commit_usage("playlistItems.list", 1, workflow_context)
+        if logger is not None:
+            logger.warning(
+                "Skipping unavailable playlist %s (%s).",
+                playlist_id,
+                workflow_context,
+            )
+        return [], 1
+    quota_guard.commit_usage("playlistItems.list", 1, workflow_context)
+    return item_ids, 1

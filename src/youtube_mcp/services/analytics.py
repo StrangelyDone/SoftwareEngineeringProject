@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import statistics
 from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
@@ -14,8 +15,10 @@ from youtube_mcp.providers.base import YouTubeProvider
 from youtube_mcp.quota_guard import QuotaGuard, QuotaOperation
 from youtube_mcp.repository import SQLiteRepository
 from youtube_mcp.sanitizer import MetadataSanitizer
-from youtube_mcp.services._cache import load_videos_with_cache
+from youtube_mcp.services._cache import load_videos_with_cache, safe_get_playlist_items
 from youtube_mcp.services.duration import resolve_video_duration_seconds
+
+logger = logging.getLogger(__name__)
 
 
 class ChannelDistributionEntry(BaseModel):
@@ -283,23 +286,29 @@ class AnalyticsService:
                 quota_guard.estimate_cost(extra_ops), "FR-4:analyze_user_engagement:playlists"
             )
             for pl in playlists:
-                item_ids = provider.get_playlist_items(pl.playlist_id, max_results=bounded_items)
-                quota_guard.commit_usage(
-                    "playlistItems.list", 1, "FR-4:analyze_user_engagement"
+                item_ids, item_cost = safe_get_playlist_items(
+                    pl.playlist_id,
+                    provider=provider,
+                    quota_guard=quota_guard,
+                    workflow_context="FR-4:analyze_user_engagement",
+                    max_results=bounded_items,
+                    logger=logger,
                 )
-                quota_used += 1
+                quota_used += item_cost
                 playlist_video_ids.extend(item_ids)
 
         known_ids = {v.video_id for v in liked_videos}
         needed_ids = list(dict.fromkeys(vid for vid in playlist_video_ids if vid not in known_ids))
-        playlist_videos, fetch_cost = load_videos_with_cache(
-            needed_ids,
-            provider=provider,
-            quota_guard=quota_guard,
-            repo=self.repo,
-            workflow_context="FR-4:analyze_user_engagement",
-        )
-        quota_used += fetch_cost
+        playlist_videos: list[VideoMetadata] = []
+        if needed_ids:
+            playlist_videos, fetch_cost = load_videos_with_cache(
+                needed_ids,
+                provider=provider,
+                quota_guard=quota_guard,
+                repo=self.repo,
+                workflow_context="FR-4:analyze_user_engagement",
+            )
+            quota_used += fetch_cost
 
         report = self.build_report(
             liked_videos=liked_videos,
