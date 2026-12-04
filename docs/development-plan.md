@@ -1,8 +1,8 @@
 # Development Plan & Task Breakdown (`SE-4`)
 
 **Project:** YouTube Video Intelligence MCP Server  
-**Current Stage:** Stage 3 Completion → Stage 4 Review  
-**Last Updated:** 2026-12-03  
+**Current Stage:** Stage 4 (Final Review & v1.0.0 Release)  
+**Last Updated:** 2026-12-05  
 **Traceable Artifacts:** [docs/srs.pdf](srs.pdf) | [docs/architecture.md](architecture.md) | [docs/adr/README.md](adr/README.md) | [docs/traceability-matrix.md](traceability-matrix.md)
 
 ---
@@ -144,9 +144,22 @@ flowchart LR
 
 ---
 
-## 5. GitHub Issue Backlog to Create in Step 4
+### Milestone M6: Stage 4 Documentation, Live OAuth Integration & `v1.0.0` Release
+**Goal:** Finalize end-user/API docs (`SE-7`), add local OAuth login tooling, resolve live integration defects, sync Second Brain & traceability artifacts, and tag `v1.0.0`.  
+**Dependencies:** `M5` (`v0.3.0-stage3`).
 
-Create these GitHub Issues using the **Feature / Engineering Task** template, assign owners, and replace `#<ID>` in Section 4 and `docs/traceability-matrix.md`:
+| Task ID | Deliverable / Scope | Requirements / ADRs | Owner | GitHub Issue | Target Date |
+|---|---|---|---|---|---|
+| `M6.1` | Add `README.md`, `docs/user-guide.md`, `docs/api-reference.md`, static `docs/openapi.json`, and `youtube-mcp` CLI entrypoint (`PR #80`) | `SE-7` | `Raj Vardhan` | `#79` | 2026-12-04 |
+| `M6.2` | Implement `scripts/oauth_login.py` local OAuth 2.0 helper and fix FastAPI + `opentelemetry-api>=1.46.0` compatibility (`PR #82`) | `SE-7`, `NFR-SEC-1`, `TQ-2` | `Raj Vardhan` | `PR #82` | 2026-12-04 |
+| `M6.3` | Skip `HTTP 404 playlistNotFound` gracefully via `safe_get_playlist_items()` across domain services + add `DEF-005` regression tests (`PR #84`) | `FR-2`, `FR-3`, `FR-4`, `TQ-4`, `TQ-8` | `Raj Vardhan` | `#83` | 2026-12-05 |
+| `M6.4` | Finalize `brain-refine` audit, `stage-4-review.md`, `user-guide.md` OAuth/Copilot sync, zero-placeholder traceability audit, and `v1.0.0` `CHANGELOG.md` | `SB-1`, `SB-2`, `SB-6`, `SE-4`, `SE-5`, `SE-7` | `Raj Vardhan` | `#85` | 2026-12-05 |
+
+---
+
+## 5. Completed GitHub Issue Backlog (Stage 2–4)
+
+All Stage 2 and Stage 3 milestone issues have been created, linked in Section 4 and `docs/traceability-matrix.md`, and merged via Pull Request:
 
 | Proposed Issue Title | Labels | Requirement IDs | Milestone |
 |---|---|---|---|
